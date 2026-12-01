@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
 import { jsPDF } from 'jspdf';
@@ -83,6 +84,17 @@ describe('pdf', () => {
     expect(stored).toBeLessThan(rawPixels / 20);
     expect(pdf.getNumberOfPages()).toBe(2);
   });
+
+  it('stores PNG pages at about the size of the original file', () => {
+    // A crop of a rendered text page (anti-aliased text compresses very differently from flat test patterns)
+    const png = new Uint8Array(readFileSync(new URL('./__fixtures__/text-page.png', import.meta.url)));
+
+    const pdf = new jsPDF('p', 'pt', 'a4');
+    addImagePage(pdf, { bytes: png, format: 'PNG', width: 1240, height: 700 }, false);
+
+    // jsPDF re-compresses PNGs: 'FAST' stored this page at ~1.24x the file, 'SLOW' at ~0.99x
+    expect(storedImageBytes(pdf)).toBeLessThan(png.length * 1.1);
+  }, 30_000);
 
   it('reports no stored images for an empty document', () => {
     expect(storedImageBytes(new jsPDF())).toBe(0);

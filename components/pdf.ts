@@ -47,9 +47,13 @@ export function addImagePage(
   const offsetY = (pageHeight - scaledHeight) / 2;
 
   // The original file bytes go in directly, so JPEGs are embedded unchanged (no quality loss).
-  // 'FAST' matters for PNG: without a compression setting jsPDF stores PNG pages as raw,
-  // uncompressed pixels, which is easily 100x bigger than the file and overflows the string limit.
-  pdf.addImage(image.bytes, image.format, offsetX, offsetY, scaledWidth, scaledHeight, undefined, 'FAST');
+  // PNG pages are decoded and re-compressed by jsPDF, so the setting matters for them:
+  // - none: raw, uncompressed pixels, easily 100x bigger than the file (overflows the string limit)
+  // - 'FAST' (zlib level 1, Sub filter): ~1.2-1.5x the size of the original PNG on text pages
+  // - 'SLOW' (zlib level 9, Paeth filter): about the size of the original PNG, but several times
+  //   more CPU (roughly 0.2s -> 0.9s per page in Node)
+  // All of them are lossless, so 'SLOW' gives smaller files with exactly the same pixels.
+  pdf.addImage(image.bytes, image.format, offsetX, offsetY, scaledWidth, scaledHeight, undefined, 'SLOW');
 }
 
 export async function createPDF(
